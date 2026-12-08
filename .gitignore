@@ -1,0 +1,24 @@
+# Catatan / instruksi lokal
+perintah.md
+
+# Dataset & file data mentah
+dataset/
+*.csv
+*.xls
+*.xlsx
+*.PUB
+*.pub
+
+# Environment, kredensial, dan file sensitif
+.env
+.env.*
+*.key
+*.pem
+*.secret
+
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/

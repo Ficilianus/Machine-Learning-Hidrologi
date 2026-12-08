@@ -1,0 +1,90 @@
+# ==============================================================================
+# KONFIGURASI UTAMA PROYEK PREDIKSI DEBIT HARIAN CITARUM-NANJUNG
+# ==============================================================================
+# Catatan: Semua path dan parameter berada di file ini (tidak di-hardcode di kode).
+# Bagian bertanda [ASUMSI - PERLU DIPERIKSA] sebaiknya ditinjau sebelum training.
+
+seed_utama: 42                          # Seed global untuk reprodusibilitas
+seeds_neural: [42, 123, 2024]           # Daftar seed untuk model neural (MLP, GRU, LSTM, TCN); laporan rata-rata & sebaran
+
+paths:
+  # Gunakan pathlib di kode; path dengan spasi dan titik aman di sini
+  folder_data_mentah: "D:/7. Machine Learning Hidrologi/dataset/dataset debit n curah hujan"
+  file_jalur_a: "merged_MA_PUBDEB_GPM_clean.csv"
+  file_jalur_b: "debit_citarum_nanjung.csv"
+  folder_processed: "data/processed"
+  folder_results: "results"
+  folder_plots: "results/plots"
+  folder_models: "results/models"
+  file_hasil_eksperimen: "results/hasil_eksperimen.csv"
+  file_laporan_word: "docs/Catatan_Model_dan_Eksperimen.docx"
+
+data:
+  kolom_tanggal_a: "date"
+  format_tanggal_a: null                # null = deteksi otomatis & validasi (teramati M/D/YYYY)
+  kolom_debit_a: "discharge_m3s"
+  kolom_muka_air_a: "water_level_m"
+  kolom_hujan_a: "gpm_mm"
+  kolom_hujan_max_a: "gpm_max_cell_mm"
+
+  kolom_tanggal_b: "tanggal"
+  format_tanggal_b: null                # null = deteksi otomatis & validasi (teramati YYYY-MM-DD)
+  kolom_debit_b: "debit_m3_s"
+
+praproses:
+  # [ASUMSI - PERLU DIPERIKSA] Celah 1-2 hari diisi interpolasi linear; celah >= 3 hari tidak diisi dan sampelnya dibuang
+  maks_celah_interpolasi_hari: 2
+  metode_interpolasi: "linear"
+
+fitur:
+  # Panjang jendela historis default (bisa di-override per eksperimen di experiments.yaml)
+  jendela_default: 7
+  # Daftar horizon prediksi ke depan (hari)
+  horizon: [1, 2, 3]
+  # Akumulasi hujan bergulir (hari) untuk set fitur F2+
+  jendela_kumulatif_hujan: [2, 3, 7, 14, 30]
+  # Rata-rata bergulir debit (hari)
+  jendela_rata_debit: [3, 7, 14]
+  # [ASUMSI - PERLU DIPERIKSA] Koefisien peluruhan API (Antecedent Precipitation Index), nilai umum 0.80 - 0.95
+  api_decay_k: 0.85
+  # Nilai k yang diuji dalam variasi fitur
+  api_decay_k_kandidat: [0.80, 0.85, 0.90]
+  # [ASUMSI - PERLU DIPERIKSA] Ambang hujan (mm/hari) untuk memisahkan hari berhujan vs tidak berhujan saat evaluasi
+  ambang_hari_hujan_mm: 1.0
+
+target:
+  # [ASUMSI - PERLU DIPERIKSA] Ambang kenaikan relatif untuk klasifikasi "naik" vs "tidak naik":
+  # "naik" bila Q(t+h) - Q(t) > ambang_naik_relatif * Q(t)
+  ambang_naik_relatif: 0.05
+  # [ASUMSI - PERLU DIPERIKSA] Persentil debit tinggi (dihitung HANYA dari data latih)
+  persentil_debit_tinggi: [90, 95]
+
+pembagian_data:
+  # Pembagian kronologis wajib (tanpa pengacakan)
+  rasio_latih: 0.70
+  rasio_validasi: 0.15
+  rasio_uji: 0.15
+  # Celah antar himpunan = panjang jendela maksimum agar fitur lag tidak bocor antar split
+  # null = otomatis menggunakan max_jendela (atau 30 hari jika menggunakan fitur kumulatif 30 hari)
+  gap_hari: 30
+  # Walk-forward / expanding-window cross-validation pada data latih+validasi
+  cv_expanding_folds: 4
+
+pencarian_hiperparameter:
+  aktif_default: false                  # Set true untuk eksperimen tuning (Optuna/random search)
+  metode: "random"                      # "random" atau "optuna"
+  jumlah_trial: 10                      # Jumlah trial kecil sebagai default agar cepat
+
+pelatihan_neural:
+  max_epochs: 80
+  early_stopping_patience: 10
+  batch_size_default: 32
+  learning_rate_default: 0.001
+  device: "auto"                        # "auto", "cpu", atau "cuda"
+
+skenario:
+  # Skenario hujan untuk scripts/scenario.py (mm)
+  hujan_skenario_mm: [0, 10, 25, 50, 100]
+  # Batas hujan historis maksimum teramati di Jalur A (dari Tahap 0: 103.383 mm)
+  # Skenario di atas nilai ini akan memicu peringatan ekstrapolasi
+  batas_hujan_historis_mm: 103.383

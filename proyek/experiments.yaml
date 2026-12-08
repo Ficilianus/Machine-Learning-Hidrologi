@@ -1,0 +1,76 @@
+# ==============================================================================
+# DAFTAR EKSPERIMEN MODEL PREDIKSI DEBIT CITARUM-NANJUNG (MINIMAL 40 EKSPERIMEN)
+# ==============================================================================
+# Set Fitur:
+#   F0: Debit saja (lag Q, delta Q, rolling mean Q)
+#   F1: F0 + Hujan (gpm_mm lag 0..N, gpm_max_cell_mm lag 0..N)
+#   F2: F1 + API dan kumulatif hujan (2, 3, 7, 14, 30 hari)
+#   F3: F2 + Tinggi muka air (water_level_m lag) [waspada kolinearitas]
+#   F4: F2 + Musim (sin & cos hari dalam tahun) [tanpa muka air]
+#   F5: F2 + Muka air + Musim (lengkap)
+
+eksperimen:
+  # --- 1. MODEL PEMBANDING (BASELINES) ---
+  - {id: E01, jalur: A, model: persistence, set_fitur: F0, jendela: 1, target_transform: asli, loss: mse, catatan: "Baseline persistence Q(t+h)=Q(t)"}
+  - {id: E02, jalur: A, model: klimatologi, set_fitur: F0, jendela: 1, target_transform: asli, loss: mse, catatan: "Baseline rata-rata klimatologi harian/bulanan"}
+  - {id: E03, jalur: A, model: ridge, set_fitur: F0, jendela: 7, target_transform: asli, loss: mse, params: {alpha: 1.0}, catatan: "AR(7) Ridge tanpa hujan"}
+  - {id: E04, jalur: A, model: ridge, set_fitur: F1, jendela: 7, target_transform: asli, loss: mse, params: {alpha: 1.0}, catatan: "ARX(7) Ridge + hujan"}
+  - {id: E05, jalur: A, model: ridge, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {alpha: 10.0}, catatan: "ARX(7) Ridge + API & kumulatif"}
+  - {id: E06, jalur: B, model: ridge, set_fitur: F0, jendela: 7, target_transform: asli, loss: mse, params: {alpha: 1.0}, catatan: "Baseline autoregresif Jalur B (1918-2022)"}
+
+  # --- 2. VARIASI SET FITUR (PADA RIDGE & RANDOM FOREST & XGBOOST, JENDELA=7) ---
+  - {id: E07, jalur: A, model: random_forest, set_fitur: F0, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}}
+  - {id: E08, jalur: A, model: random_forest, set_fitur: F1, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}}
+  - {id: E09, jalur: A, model: random_forest, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}}
+  - {id: E10, jalur: A, model: random_forest, set_fitur: F3, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}, catatan: "Uji dampak fitur muka air"}
+  - {id: E11, jalur: A, model: random_forest, set_fitur: F4, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}, catatan: "Uji dampak fitur musim tanpa muka air"}
+  - {id: E12, jalur: A, model: random_forest, set_fitur: F5, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 200, max_depth: 12}, catatan: "Set fitur lengkap"}
+
+  - {id: E13, jalur: A, model: xgboost, set_fitur: F0, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E14, jalur: A, model: xgboost, set_fitur: F1, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E15, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E16, jalur: A, model: xgboost, set_fitur: F3, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E17, jalur: A, model: xgboost, set_fitur: F4, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+
+  # --- 3. VARIASI PANJANG JENDELA (1, 3, 7, 14, 30 HARI) ---
+  - {id: E18, jalur: A, model: xgboost, set_fitur: F2, jendela: 1, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E19, jalur: A, model: xgboost, set_fitur: F2, jendela: 3, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E20, jalur: A, model: xgboost, set_fitur: F2, jendela: 14, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E21, jalur: A, model: xgboost, set_fitur: F2, jendela: 30, target_transform: asli, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+
+  - {id: E22, jalur: A, model: lightgbm, set_fitur: F2, jendela: 3, target_transform: asli, loss: mse, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}}
+  - {id: E23, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}}
+  - {id: E24, jalur: A, model: lightgbm, set_fitur: F2, jendela: 14, target_transform: asli, loss: mse, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}}
+  - {id: E25, jalur: A, model: lightgbm, set_fitur: F4, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}}
+
+  # --- 4. VARIASI TRANSFORMASI TARGET (ASLI vs LOG) & LOSS (MSE, HUBER, KUANTIL) ---
+  - {id: E26, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: log, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Target log(Q)"}
+  - {id: E27, jalur: A, model: xgboost, set_fitur: F4, jendela: 7, target_transform: log, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}}
+  - {id: E28, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: log, loss: mse, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}}
+  - {id: E29, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: asli, loss: huber, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}, catatan: "Loss Huber tahan pencilan"}
+  - {id: E30, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: asli, loss: quantile_0.1, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}, catatan: "Kuantil bawah 0.1"}
+  - {id: E31, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: asli, loss: quantile_0.5, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}, catatan: "Kuantil median 0.5"}
+  - {id: E32, jalur: A, model: lightgbm, set_fitur: F2, jendela: 7, target_transform: asli, loss: quantile_0.9, params: {n_estimators: 300, num_leaves: 31, learning_rate: 0.05}, catatan: "Kuantil atas 0.9"}
+
+  # --- 5. VARIASI HIPERPARAMETER POHON & API DECAY k ---
+  - {id: E33, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 500, max_depth: 3, learning_rate: 0.03}}
+  - {id: E34, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {n_estimators: 500, max_depth: 7, learning_rate: 0.03}}
+  - {id: E35, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, api_decay_k: 0.80, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Uji API k=0.80"}
+  - {id: E36, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, api_decay_k: 0.90, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Uji API k=0.90"}
+
+  # --- 6. MODEL NEURAL (MLP, GRU, LSTM, TCN) - MULTI-SEED ---
+  - {id: E37, jalur: A, model: mlp, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, batch_size: 32}}
+  - {id: E38, jalur: A, model: mlp, set_fitur: F4, jendela: 7, target_transform: log, loss: huber, params: {hidden_dim: 128, num_layers: 2, dropout: 0.2, lr: 0.001, batch_size: 32}}
+
+  - {id: E39, jalur: A, model: gru, set_fitur: F1, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 1, dropout: 0.0, lr: 0.001, batch_size: 32}}
+  - {id: E40, jalur: A, model: gru, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.2, lr: 0.001, batch_size: 32}}
+  - {id: E41, jalur: A, model: gru, set_fitur: F4, jendela: 14, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.2, lr: 0.001, batch_size: 32}}
+  - {id: E42, jalur: A, model: gru, set_fitur: F4, jendela: 14, target_transform: log, loss: huber, params: {hidden_dim: 128, num_layers: 2, dropout: 0.2, lr: 0.0005, batch_size: 32}}
+
+  - {id: E43, jalur: A, model: lstm, set_fitur: F1, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 1, dropout: 0.0, lr: 0.001, batch_size: 32}}
+  - {id: E44, jalur: A, model: lstm, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.2, lr: 0.001, batch_size: 32}}
+  - {id: E45, jalur: A, model: lstm, set_fitur: F4, jendela: 14, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.2, lr: 0.001, batch_size: 32}}
+  - {id: E46, jalur: A, model: lstm, set_fitur: F4, jendela: 30, target_transform: log, loss: huber, params: {hidden_dim: 128, num_layers: 2, dropout: 0.2, lr: 0.0005, batch_size: 64}}
+
+  - {id: E47, jalur: A, model: tcn, set_fitur: F2, jendela: 14, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 3, dropout: 0.1, lr: 0.001, batch_size: 32}}
+  - {id: E48, jalur: A, model: tcn, set_fitur: F4, jendela: 14, target_transform: log, loss: huber, params: {hidden_dim: 64, num_layers: 3, dropout: 0.2, lr: 0.001, batch_size: 32}}
