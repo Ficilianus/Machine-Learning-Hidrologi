@@ -74,3 +74,91 @@ eksperimen:
 
   - {id: E47, jalur: A, model: tcn, set_fitur: F2, jendela: 14, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 3, dropout: 0.1, lr: 0.001, batch_size: 32}}
   - {id: E48, jalur: A, model: tcn, set_fitur: F4, jendela: 14, target_transform: log, loss: huber, params: {hidden_dim: 64, num_layers: 3, dropout: 0.2, lr: 0.001, batch_size: 32}}
+
+  # ============================================================================
+  # EKSPERIMEN LANJUTAN (E49 - E80)
+  # ============================================================================
+  # --- TARGET (PRIORITAS 1) ---
+  - {id: E49, prioritas: 1, jalur: A, model: ridge, set_fitur: F2, jendela: 7, target_transform: dQ, loss: mse, params: {alpha: 10.0}, catatan: "Target selisih dQ = Q(t+h)-Q(t)"}
+  - {id: E50, prioritas: 1, jalur: A, model: ridge, set_fitur: F2, jendela: 7, target_transform: log, loss: mse, params: {alpha: 10.0}, catatan: "Target log Q"}
+  - {id: E51, prioritas: 1, jalur: A, model: xgboost, set_fitur: F2, jendela: 7, target_transform: log_rasio, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Target log-rasio ln(Q(t+h)/Q(t))"}
+  - {id: E52, prioritas: 1, jalur: A, model: mlp, set_fitur: F2, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 5, params: {hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, batch_size: 32}, catatan: "MLP target log-rasio, 5 seed"}
+
+  # --- FITUR (F6 & MUKA AIR) ---
+  # [ASUMSI] Target terbaik E49-E52 diset default 'log_rasio' (bisa diganti setelah E49-E52 selesai)
+  - {id: E53, prioritas: 1, jalur: A, model: ridge, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 10.0}, catatan: "Ridge F6 (target terbaik E49-E52)"}
+  - {id: E54, prioritas: 1, jalur: A, model: xgboost, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "XGBoost F6 (target terbaik E49-E52)"}
+  - {id: E55, prioritas: 1, jalur: A, model: mlp, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 5, params: {hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, batch_size: 32}, catatan: "MLP F6 (target terbaik E49-E52)"}
+  - {id: E56, prioritas: 2, jalur: A, model: xgboost, set_fitur: F6_wl, jendela: 7, target_transform: log_rasio, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "XGBoost F6 + muka air lag 1-2 hari"}
+
+  # --- LINEAR (RIDGE CV, ELASTICNET, POLINOMIAL) ---
+  - {id: E57, prioritas: 1, jalur: A, model: linear_cv, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {alphas: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0], l1_ratios: [0.1, 0.5, 0.9], juga_f2: true}, catatan: "RidgeCV + ElasticNet pada F2 dan F6"}
+  - {id: E58, prioritas: 2, jalur: A, model: ridge, set_fitur: F6_poly, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 100.0}, catatan: "Ridge F6 + polinomial derajat 2 (hujan, API, dQ, Q)"}
+
+  # --- MLP TUNING & MULTI-SEED (PRIORITAS 1) ---
+  - {id: E59, prioritas: 1, jalur: A, model: mlp_grid, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {hidden_dims: [32, 64, 128], num_layers_list: [1, 2], lrs: [0.001, 0.003], patience: 30, batch_size: 32}, catatan: "Grid MLP F6"}
+  - {id: E60, prioritas: 1, jalur: A, model: mlp_reg_grid, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {ref_exp: E59, dropouts: [0.0, 0.1, 0.3], weight_decays: [0.0, 0.0001, 0.001], patience: 30, batch_size: 32}, catatan: "Grid dropout x weight_decay dari terbaik E59"}
+  - {id: E61, prioritas: 1, jalur: A, model: mlp_best, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 5, params: {ref_exp: E60, patience: 30, batch_size: 32}, catatan: "Konfigurasi terbaik E60, 5 seed rata-rata"}
+
+  # --- ENSEMBLE ---
+  - {id: E62, prioritas: 1, jalur: A, model: ensemble_avg, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {anggota: [E53, E54, E55]}, catatan: "Rata-rata prediksi Ridge, XGBoost, MLP (E53-E55)"}
+  - {id: E63, prioritas: 2, jalur: A, model: ensemble_stack, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {anggota: [E53, E54, E55], meta_alpha: 1.0}, catatan: "Stacking Ridge meta-learner pada validasi"}
+
+  # --- PUNCAK & KOREKSI BIAS ---
+  - {id: E64, prioritas: 1, jalur: A, model: xgboost, set_fitur: F6, jendela: 7, target_transform: log, loss: mse, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05, sample_weight_gamma: 0.5}, catatan: "XGBoost F6 log + bobot sampel gamma=0.5"}
+  - {id: E65, prioritas: 1, jalur: A, model: mlp_weight_grid, set_fitur: F6, jendela: 7, target_transform: log, loss: mse, n_seeds: 3, params: {hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, gammas: [0.5, 1.0]}, catatan: "MLP F6 log + bobot sampel gamma {0.5, 1.0}"}
+  - {id: E66, prioritas: 2, jalur: A, model: bias_isotonic, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {base_exp: E54}, catatan: "Koreksi bias isotonik pasca-model pada validasi"}
+
+  # --- POHON DANGKAL (PRIORITAS 2) ---
+  - {id: E67, prioritas: 2, jalur: A, model: xgboost_rs, set_fitur: F6, jendela: 7, target_transform: log, loss: mse, params: {n_trials: 40, max_depths: [2, 3, 4], lr: 0.03, n_est_min: 300, n_est_max: 1000, min_child_weights: [5, 10, 20], subsamples: [0.7, 0.8, 0.9], colsample: 0.7, reg_lambdas: [1.0, 10.0], early_stopping: 30}, catatan: "XGBoost random search 40 trial"}
+  - {id: E68, prioritas: 2, jalur: A, model: lightgbm, set_fitur: F6, jendela: 7, target_transform: log, loss: quantile_0.5, params: {n_estimators: 500, num_leaves: 10, min_data_in_leaf: 35, learning_rate: 0.03}, catatan: "LightGBM dangkal kuantil 0.5 target log"}
+
+  # --- SEKUENS KECIL (PRIORITAS 2) ---
+  - {id: E69, prioritas: 2, jalur: A, model: gru, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 5, params: {hidden_dim: 16, num_layers: 1, dropout: 0.2, lr: 0.001, patience: 40, batch_size: 32}, catatan: "GRU kecil (hidden=16, 1 layer, 5 seed)"}
+  - {id: E70, prioritas: 2, jalur: A, model: lstm, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 5, params: {hidden_dim: 16, num_layers: 1, dropout: 0.2, lr: 0.001, patience: 40, batch_size: 32}, catatan: "LSTM kecil (hidden=16, 1 layer, 5 seed)"}
+
+  # --- LOSS HUBER DIPERBAIKI (PRIORITAS 2) ---
+  - {id: E71, prioritas: 2, jalur: A, model: huber_fixed, set_fitur: F6, jendela: 7, target_transform: log, loss: huber, params: {n_estimators: 300, num_leaves: 15, learning_rate: 0.05, hidden_dim: 64, num_layers: 2, lr: 0.001}, catatan: "Perbaikan Huber: LightGBM target log & MLP target terstandar delta=1"}
+
+  # --- JALUR B & FITUR F7 ---
+  - {id: E72, prioritas: 1, jalur: B_to_A, model: jalurb_eval_a, set_fitur: F0, jendela: 7, target_transform: log, loss: mse, params: {alpha: 10.0, n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Latih Ridge & XGBoost log di Jalur B (<uji A), uji di jendela uji A"}
+  - {id: E73, prioritas: 2, jalur: A, model: f7_combo, set_fitur: F7, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 10.0, n_estimators: 300, max_depth: 5, learning_rate: 0.05, hidden_dim: 64, num_layers: 2, lr: 0.001}, catatan: "Fitur F7 (F2 + prediksi Jalur B) pada Ridge, XGBoost, MLP"}
+
+  # --- MODE ORACLE (BUKAN OPERASIONAL, PRIORITAS 1) ---
+  - {id: E74, prioritas: 1, jalur: A, model: ridge, set_fitur: F2, jendela: 7, target_transform: log_rasio, loss: mse, oracle_sigma: 0.0, params: {alpha: 10.0}, catatan: "BUKAN OPERASIONAL: Oracle F2 + hujan t+1..t+h, Ridge"}
+  - {id: E75, prioritas: 1, jalur: A, model: oracle_xgb_mlp, set_fitur: F2, jendela: 7, target_transform: log, loss: mse, oracle_sigma: 0.0, params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05, hidden_dim: 64, num_layers: 2, lr: 0.001}, catatan: "BUKAN OPERASIONAL: Oracle F2 dengan XGBoost log & MLP"}
+  - {id: E76, prioritas: 1, jalur: A, model: oracle_noisy, set_fitur: F2, jendela: 7, target_transform: log, loss: mse, oracle_sigmas: [0.3, 0.6, 1.0], params: {n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "BUKAN OPERASIONAL: Oracle ber-derau sigma={0.3, 0.6, 1.0}"}
+
+  # --- KLASIFIKASI LANGSUNG & DETEKSI OOF ---
+  - {id: E77, prioritas: 2, jalur: A, model: cls_naik_langsung, set_fitur: F6, jendela: 7, target_transform: asli, loss: logloss, params: {ambang_list: [0.0, 0.05, 0.10]}, catatan: "Klasifikator langsung (LogReg & XGBClassifier, balanced, opt F1 val)"}
+  - {id: E78, prioritas: 1, jalur: A, model: oof_high_flow, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {folds: 5, n_estimators: 300, max_depth: 5, learning_rate: 0.05}, catatan: "Deteksi debit tinggi >=P75 & >=P90 pada OOF 5-fold expanding CV"}
+
+  # --- EVALUASI STATISTIK & KONDISIONAL ---
+  - {id: E79, prioritas: 1, jalur: A, model: eval_bootstrap, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {model_ids: [E37, E05, E27, E38, E54, E62], block_hari: 14, n_boot: 1000}, catatan: "Block bootstrap CI NSE & selisih vs persistence (E01)"}
+  - {id: E80, prioritas: 2, jalur: A, model: eval_kondisional, set_fitur: F6, jendela: 7, target_transform: log_rasio, loss: mse, params: {model_ids: [E01, E05, E37, E54, E62]}, catatan: "NSE/RMSE bersyarat Q>P75 serta rincian per tahun & per musim"}
+
+  # ============================================================================
+  # EKSPERIMEN BARU (E81 - E102) — DATASET P0, TANGGAL TETAP, & ROLLING-ORIGIN
+  # ============================================================================
+  - {id: E81, prioritas: 1, jalur: A_P0, model: baseline_p0_combo, set_fitur: F2, jendela: 7, target_transform: asli, loss: mse, params: {hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, batch_size: 32}, catatan: "Baseline pada dataset P0 & tanggal tetap: persistence, ridge F2, MLP F2 (E37)"}
+  - {id: E82, prioritas: 1, jalur: A_P0, model: ridge_gpm_shift, set_fitur: F2, jendela: 7, target_transform: log_rasio, loss: mse, params: {shifts: [-1, 0, 1], alpha: 10.0}, catatan: "Ridge F2 dengan pergeseran GPM -1, 0, +1; pilih dari validasi"}
+  - {id: E83, prioritas: 1, jalur: A_P0, model: ridge, set_fitur: F8, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 10.0}, catatan: "Ridge F8 target log-rasio"}
+  - {id: E84, prioritas: 1, jalur: A_P0, model: ridge, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {alpha: 10.0}, catatan: "Ridge F8 target z_selisih = z(t+h)-z(t)"}
+  - {id: E85, prioritas: 1, jalur: A_P0, model: mlp_f8_grid, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, n_seeds: 5, params: {hidden_dims: [16, 32, 64], dropouts: [0.1, 0.2, 0.3], weight_decays: [0.0, 0.0001], lr: 0.001, patience: 35, batch_size: 32}, catatan: "MLP F8 grid hidden x dropout x weight_decay, 5 seed"}
+  - {id: E86, prioritas: 1, jalur: A_P0, model: gru, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, n_seeds: 5, params: {hidden_dim: 16, num_layers: 1, dropout: 0.2, lr: 0.001, patience: 40, batch_size: 32}, catatan: "GRU kecil F8 (hidden=16, 1 layer, 5 seed)"}
+  - {id: E87, prioritas: 2, jalur: A_P0, model: xgboost_ro_rs, set_fitur: F8, jendela: 7, target_transform: log_rasio, loss: mse, params: {n_trials: 40, max_depths: [2, 3, 4], lr: 0.03, min_child_weights: [5, 10, 20], subsamples: [0.7, 0.8, 0.9], colsample: 0.7}, catatan: "XGBoost dangkal F8 random search 40 trial berdasar NSE rolling-origin CV"}
+  - {id: E88, prioritas: 1, jalur: A_P0, model: hurdle_dua_rezim, set_fitur: F8, jendela: 7, target_transform: asli, loss: mse, params: {alpha: 10.0, n_estimators: 200, max_depth: 3, learning_rate: 0.05}, catatan: "Model dua rezim: p*Q_naik + (1-p)*Q_resesi (konstanta P3)"}
+  - {id: E89, prioritas: 2, jalur: A_P0, model: residual_boosting, set_fitur: F8, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 10.0, n_estimators: 200, max_depth: 3, learning_rate: 0.03}, catatan: "Ridge F8 lalu XGBoost dangkal pada residual ridge"}
+  - {id: E90, prioritas: 1, jalur: A_P0, model: ensemble_ro_cv, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {anggota: [E84, E85, E86]}, catatan: "Ensemble 10 seed MLP + GRU + Ridge dengan bobot dari rolling-origin CV"}
+  - {id: E91, prioritas: 2, jalur: A_P0, model: mlp_multitugas, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, n_seeds: 3, params: {hidden_dim: 32, num_layers: 2, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, catatan: "MLP multi-tugas: keluaran h1-h3 dan probabilitas naik sekaligus"}
+  - {id: E92, prioritas: 2, jalur: B_to_A_P0, model: gru_pretrain_finetune, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, n_seeds: 3, params: {hidden_dim: 16, num_layers: 1, dropout: 0.2, lr_pre: 0.001, lr_ft: 0.0005, patience: 30, batch_size: 32}, catatan: "Pretrain GRU pada Jalur B (1918 s.d. 2020-05-15), fine-tune di Jalur A F8"}
+  - {id: E93, prioritas: 2, jalur: A_P0, model: model_musiman_terpisah, set_fitur: F8, jendela: 7, target_transform: log_rasio, loss: mse, params: {alpha: 10.0}, catatan: "Model terpisah musim hujan (Nov-Apr) vs kemarau (Mei-Okt)"}
+  - {id: E94, prioritas: 1, jalur: A_P0, model: mlp_bobot_puncak_pbias, set_fitur: F8, jendela: 7, target_transform: log_rasio, loss: mse, n_seeds: 3, params: {hidden_dim: 32, num_layers: 2, dropout: 0.2, lr: 0.001, gammas: [0.25, 0.5, 0.75], maks_pbias_persen: 5.0}, catatan: "MLP F8 pembobotan puncak gamma {0.25,0.5,0.75} dengan batas |PBIAS|<=5%"}
+  - {id: E95, prioritas: 2, jalur: A_P0, model: mlp, set_fitur: F9, jendela: 7, target_transform: z_selisih, loss: mse, n_seeds: 5, params: {hidden_dim: 32, num_layers: 2, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, catatan: "F9 (F8 + muka air lag 1-2 hari), hanya tahun tersedia"}
+  - {id: E96, prioritas: 1, jalur: A_P0, model: refit_top3_uji, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {kandidat: [E84, E85, E86, E88, E90, E94]}, catatan: "Pilih 3 terbaik dari CV, refit pada Latih+Validasi, evaluasi sekali di Uji"}
+  - {id: E97, prioritas: 1, jalur: A_P0, model: rolling_origin_5fold, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {model_ids: [E81, E84, E85, E86, E88, E90]}, catatan: "Rolling-origin CV tahunan 5 fold (2018-2022): mean, std, dan OOF NSE gabungan"}
+  - {id: E98, prioritas: 2, jalur: A_P0, model: probabilistik_kuantil, set_fitur: F8, jendela: 7, target_transform: log, loss: quantile, params: {kuantil: [0.1, 0.5, 0.9], n_estimators: 400, num_leaves: 15, learning_rate: 0.03}, catatan: "Prediksi probabilistik Q0.1/Q0.5/Q0.9 & cakupan interval 80%"}
+  - {id: E99, prioritas: 1, jalur: A_P0, model: oof_high_flow_p0, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {ambang: [75, 90]}, catatan: "Deteksi debit tinggi OOF gabungan (P75 & P90: POD, FAR, CSI, NSE Q>P75)"}
+  - {id: E100, prioritas: 1, jalur: A_P0, model: eval_bootstrap_p0, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {ref_exp: E96, block_hari: 14, n_boot: 1000}, catatan: "Block bootstrap CI NSE model terpilih vs persistence & klimatologi musiman"}
+  - {id: E101, prioritas: 2, jalur: A_P0, model: conditional_imerg_chirps, set_fitur: F8, jendela: 7, target_transform: z_selisih, loss: mse, params: {tahun_target: "2001-2003,2005-2012"}, catatan: "Bersyarat: perpanjangan hujan IMERG/CHIRPS (file belum ada -> skrip unduh disiapkan)"}
+  - {id: E102, prioritas: 2, jalur: A_P0, model: conditional_bws_thiessen, set_fitur: F10, jendela: 7, target_transform: z_selisih, loss: mse, params: {}, catatan: "Bersyarat: hujan pos BWS Thiessen + GPM (file pos BWS belum tersedia di folder)"}

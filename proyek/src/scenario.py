@@ -12,8 +12,13 @@ lalu menyimulasikan skenario hujan [0, 10, 25, 50, 100] mm dan menampilkan:
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import List, Optional
+
+PROYEK_ROOT = Path(__file__).resolve().parent.parent
+if str(PROYEK_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROYEK_ROOT))
 
 import joblib
 import numpy as np
@@ -29,12 +34,12 @@ def parse_daftar_angka(teks: str) -> List[float]:
 
 def jalankan_skenario(
     model_id: str = "E15",
-    config_path: str = "config.yaml",
+    config_path: str = str(PROYEK_ROOT / "config.yaml"),
     debit_terakhir: Optional[List[float]] = None,
     hujan_terakhir: Optional[List[float]] = None,
 ) -> None:
     cfg = muat_konfigurasi(config_path)
-    root = Path(".")
+    root = PROYEK_ROOT
     model_path = root / cfg["paths"]["folder_models"] / f"{model_id}.joblib"
     if not model_path.exists():
         raise FileNotFoundError(
@@ -126,7 +131,7 @@ def jalankan_skenario(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Simulasi skenario 'Jika Hujan' untuk debit Citarum-Nanjung.")
     parser.add_argument("--model-id", default="E15", help="ID eksperimen model terlatih (misal E15)")
-    parser.add_argument("--config", default="config.yaml", help="Path ke config.yaml")
+    parser.add_argument("--config", default=str(PROYEK_ROOT / "config.yaml"), help="Path ke config.yaml")
     parser.add_argument("--debit-terakhir", default=None, help="Daftar debit terakhir dipisah koma")
     parser.add_argument("--hujan-terakhir", default=None, help="Daftar hujan terakhir dipisah koma")
     args = parser.parse_args()

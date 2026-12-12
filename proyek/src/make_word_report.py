@@ -11,8 +11,13 @@ Penggunaan:
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+PROYEK_ROOT = Path(__file__).resolve().parent.parent
+if str(PROYEK_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROYEK_ROOT))
 
 import pandas as pd
 from docx import Document
@@ -41,8 +46,8 @@ def _tambah_tabel(doc: Document, headers: list[str], rows: list[list[str]]) -> N
 
 
 def buat_dokumen_word(
-    config_path: str = "config.yaml",
-    exp_path: str = "experiments.yaml",
+    config_path: str = str(PROYEK_ROOT / "config.yaml"),
+    exp_path: str = str(PROYEK_ROOT / "experiments.yaml"),
     update_results: bool = False,
 ) -> Path:
     cfg = muat_konfigurasi(config_path)
@@ -50,7 +55,7 @@ def buat_dokumen_word(
 
     df_hasil: Optional[pd.DataFrame] = None
     if update_results:
-        p_res = Path(cfg["paths"]["file_hasil_eksperimen"])
+        p_res = PROYEK_ROOT / cfg["paths"]["file_hasil_eksperimen"]
         if not p_res.exists():
             raise FileNotFoundError(f"File hasil eksperimen belum ditemukan: {p_res}")
         df_hasil = pd.read_csv(p_res).set_index("id")
@@ -106,7 +111,12 @@ def buat_dokumen_word(
         "• F3 (+Muka Air): F2 + lag tinggi muka air (waspada kolinearitas).\n"
         "• F4 (+Musim): F2 + sin(doy) dan cos(doy) tanpa muka air.\n"
         "• F5 (Lengkap): F2 + muka air + musim.\n"
-        f"• Target Regresi: Q(t+1), Q(t+2), Q(t+3).\n"
+        "• F6 (Hidrologi Lanjutan): F2 + log1p(hujan), lag hujan 0 & 1, interaksi API*hujan(t), dQ(t) & dQ(t-1), rasio Q/mean30, min Q 7 hari.\n"
+        "• F7 (Hibrida Jalur B): F2 + prediksi model Q-only yang dilatih pada Jalur B (tanpa bocor ke periode uji A).\n"
+        "• F8 (Anomali & Ekstrem): F6 + anomali musiman z(t), persentil musim (dari P3), hujan lag 0..3 (dengan pergeseran P2), hari hujan >=1 mm (7h), hari sejak >=10 mm, indikator >=20 mm, dlogQ, maks/min Q 7 & 30 hari.\n"
+        "• F9 (F8 + Muka Air): F8 + tinggi muka air lag 1-2 hari (hanya tahun tersedia, dengan penanda hilang).\n"
+        "• Mode Oracle (E74–E76, BUKAN OPERASIONAL): menambahkan hujan GPM t+1..t+h (beserta varian derau sigma={0.3, 0.6, 1.0}) sebagai uji batas atas.\n"
+        f"• Target Regresi: Q(t+1), Q(t+2), Q(t+3) dalam opsi asli, log, selisih dQ, log-rasio ln(Q(t+h)/Q(t)), atau z_selisih = z(t+h) - z(t).\n"
         f"• Target Klasifikasi Naik: 'naik' bila Q(t+h) - Q(t) > {cfg['target']['ambang_naik_relatif']*100:.0f}% * Q(t)."
     )
 
@@ -149,6 +159,10 @@ def buat_dokumen_word(
     for e in daftar_exp:
         eid = e["id"]
         hp = f"tf={e.get('target_transform','asli')}, loss={e.get('loss','mse')}"
+        if e.get("prioritas"):
+            hp = f"P{e['prioritas']}, " + hp
+        if e.get("oracle_sigma") is not None or e.get("oracle_sigmas") is not None:
+            hp += " [BUKAN OPERASIONAL]"
         if e.get("params"):
             hp += f", {e['params']}"
         nse = rmse = kge = f1 = ""
@@ -162,7 +176,7 @@ def buat_dokumen_word(
 
     _tambah_tabel(doc, exp_headers, exp_rows)
 
-    out_path = Path(cfg["paths"]["file_laporan_word"])
+    out_path = PROYEK_ROOT / cfg["paths"]["file_laporan_word"]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(out_path)
     return out_path
@@ -170,8 +184,8 @@ def buat_dokumen_word(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Buat atau perbarui laporan Word proyek.")
-    parser.add_argument("--config", default="config.yaml")
-    parser.add_argument("--experiments", default="experiments.yaml")
+    parser.add_argument("--config", default=str(PROYEK_ROOT / "config.yaml"))
+    parser.add_argument("--experiments", default=str(PROYEK_ROOT / "experiments.yaml"))
     parser.add_argument("--update-results", action="store_true", help="Isi kolom hasil dari results/hasil_eksperimen.csv")
     args = parser.parse_args()
 

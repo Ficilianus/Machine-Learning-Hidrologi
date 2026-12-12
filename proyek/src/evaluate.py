@@ -102,6 +102,15 @@ def hitung_pod_far_csi(obs: np.ndarray, pred: np.ndarray, ambang_debit_tinggi: f
     return {"POD": float(pod), "FAR": float(far), "CSI": float(csi)}
 
 
+def hitung_skill_score(obs: np.ndarray, pred: np.ndarray, ref: np.ndarray) -> float:
+    """Menghitung Skill Score SS = 1 - MSE_model / MSE_referensi."""
+    mse_m = float(np.mean((obs - pred) ** 2))
+    mse_r = float(np.mean((obs - ref) ** 2))
+    if mse_r == 0.0:
+        return float("nan")
+    return float(1.0 - mse_m / mse_r)
+
+
 def evaluasi_lengkap(
     tanggal: pd.Series,
     q_t: np.ndarray,
@@ -113,6 +122,7 @@ def evaluasi_lengkap(
     ambang_hujan_mm: float,
     ambang_p90: float,
     ambang_p95: float,
+    y_klim: Optional[np.ndarray] = None,
 ) -> Dict[str, float]:
     """
     Mengevaluasi prediksi multi-horizon (+1, +2, +3) secara keseluruhan
@@ -139,6 +149,11 @@ def evaluasi_lengkap(
             hasil[f"{k}_p90_h{h}"] = v
         for k, v in m_p95.items():
             hasil[f"{k}_p95_h{h}"] = v
+
+        # Skill score terhadap persistence dan klimatologi musiman
+        hasil[f"SS_pers_h{h}"] = hitung_skill_score(obs_h, pred_h, q_t)
+        if y_klim is not None:
+            hasil[f"SS_klim_h{h}"] = hitung_skill_score(obs_h, pred_h, y_klim[:, idx])
 
         # Pemisahan hari berhujan vs tidak berhujan
         if mask_hujan.any():
@@ -211,3 +226,84 @@ def buat_grafik_diagnostik(
         fig.tight_layout()
         fig.savefig(out_dir / f"{exp_id}_feature_importance.png", dpi=150)
         plt.close(fig)
+
+
+def block_bootstrap_nse(
+    obs: np.ndarray,
+    pred: np.ndarray,
+    pred_pers: Optional[np.ndarray] = None,
+    block_size: int = 14,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> Dict[str, float]:
+    """
+    Menghitung interval kepercayaan 95% (persentil 2.5 - 97.5) untuk NSE
+    dan selisih NSE terhadap persistence menggunakan moving-block bootstrap.
+    """
+    obs = np.asarray(obs, dtype=float)
+    pred = np.asarray(pred, dtype=float)
+    n = len(obs)
+    if n < block_size:
+        return {"NSE_ci_lo": float("nan"), "NSE_ci_hi": float("nan"), "dNSE_pers_ci_lo": float("nan"), "dNSE_pers_ci_hi": float("nan")}
+
+    rng = np.random.default_rng(seed)
+    n_blocks = int(np.ceil(n / block_size))
+    max_start = n - block_size
+    nse_vals = []
+    dnse_vals = []
+
+    for _ in range(n_boot):
+        starts = rng.integers(0, max_start + 1, size=n_blocks)
+        idx = np.concatenate([np.arange(s, s + block_size) for s in starts])[:n]
+        nse_b = hitung_nse(obs[idx], pred[idx])
+        nse_vals.append(nse_b)
+        if pred_pers is not None:
+            nse_p = hitung_nse(obs[idx], pred_pers[idx])
+            dnse_vals.append(nse_b - nse_p)
+
+    out = {
+        "NSE_boot_mean": float(np.nanmean(nse_vals)),
+        "NSE_ci_lo": float(np.nanpercentile(nse_vals, 2.5)),
+        "NSE_ci_hi": float(np.nanpercentile(nse_vals, 97.5)),
+    }
+    if dnse_vals:
+        out["dNSE_pers_mean"] = float(np.nanmean(dnse_vals))
+        out["dNSE_pers_ci_lo"] = float(np.nanpercentile(dnse_vals, 2.5))
+        out["dNSE_pers_ci_hi"] = float(np.nanpercentile(dnse_vals, 97.5))
+    return out
+
+
+def evaluasi_bersyarat_dan_musim(
+    tanggal: pd.Series,
+    obs: np.ndarray,
+    pred: np.ndarray,
+    ambang_p75: float,
+    bulan_hujan: List[int],
+) -> Dict[str, Any]:
+    """Menghitung NSE/RMSE bersyarat Q > P75 serta rincian per tahun dan per musim."""
+    tgl = pd.to_datetime(tanggal)
+    mask_p75 = obs > ambang_p75
+    nse_p75 = hitung_nse(obs[mask_p75], pred[mask_p75]) if mask_p75.any() else float("nan")
+    rmse_p75 = float(np.sqrt(np.mean((pred[mask_p75] - obs[mask_p75]) ** 2))) if mask_p75.any() else float("nan")
+
+    mask_hujan = tgl.dt.month.isin(bulan_hujan).to_numpy()
+    mask_kemarau = ~mask_hujan
+
+    per_tahun = {}
+    for yr in sorted(tgl.dt.year.unique()):
+        m_y = (tgl.dt.year == yr).to_numpy()
+        if m_y.sum() >= 10:
+            per_tahun[int(yr)] = {
+                "NSE": round(hitung_nse(obs[m_y], pred[m_y]), 4),
+                "RMSE": round(float(np.sqrt(np.mean((pred[m_y] - obs[m_y]) ** 2))), 2),
+            }
+
+    return {
+        "NSE_QgtP75": nse_p75,
+        "RMSE_QgtP75": rmse_p75,
+        "NSE_musim_hujan": hitung_nse(obs[mask_hujan], pred[mask_hujan]) if mask_hujan.any() else float("nan"),
+        "RMSE_musim_hujan": float(np.sqrt(np.mean((pred[mask_hujan] - obs[mask_hujan]) ** 2))) if mask_hujan.any() else float("nan"),
+        "NSE_musim_kemarau": hitung_nse(obs[mask_kemarau], pred[mask_kemarau]) if mask_kemarau.any() else float("nan"),
+        "RMSE_musim_kemarau": float(np.sqrt(np.mean((pred[mask_kemarau] - obs[mask_kemarau]) ** 2))) if mask_kemarau.any() else float("nan"),
+        "per_tahun": per_tahun,
+    }

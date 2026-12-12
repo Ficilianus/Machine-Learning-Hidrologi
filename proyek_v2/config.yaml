@@ -1,0 +1,73 @@
+# ==============================================================================
+# KONFIGURASI PROYEK V2 — EKSPERIMEN LANJUTAN CITARUM-NANJUNG (EXP_part01..289)
+# ==============================================================================
+# CATATAN OPERASIONAL / HINDCAST (WAJIB):
+# Data curah hujan GPM IMERG Final Run memiliki latensi rilis sekitar 3,5 bulan.
+# Oleh karena itu, seluruh hasil berbasis IMERG Final Run adalah HINDCAST (evaluasi
+# retrospektif), BUKAN kinerja operasional real-time. Untuk operasional real-time
+# diperlukan IMERG Early/Late Run atau data pos hujan telemetri BWS.
+seed_utama: 42
+seeds_neural_5: [42, 123, 2024, 777, 999]
+
+paths:
+  folder_data_mentah: "D:/7. Machine Learning Hidrologi/dataset/dataset debit n curah hujan"
+  file_jalur_a: "merged_MA_PUBDEB_GPM_clean.csv"
+  file_jalur_b: "debit_citarum_nanjung.csv"
+  folder_proyek_lama: "D:/7. Machine Learning Hidrologi/proyek"
+  folder_results: "results"
+  file_registry: "results/registry.csv"
+  file_trials: "results/trials.csv"
+  folder_history: "results/history"
+  folder_pred: "results/pred"
+  folder_models: "results/models"
+  folder_plots: "results/plots"
+  file_errors: "results/errors.log"
+  file_env: "results/env.json"
+
+validasi:
+  # Protokol validasi wajib: 4-fold rolling-origin CV dengan gap 3 hari
+  gap_hari: 3
+  folds_cv:
+    - {fold: 1, val_awal: "2017-10-01", val_akhir: "2018-09-30"}
+    - {fold: 2, val_awal: "2018-10-01", val_akhir: "2019-09-30"}
+    - {fold: 3, val_awal: "2019-10-01", val_akhir: "2020-09-30"}
+    - {fold: 4, val_awal: "2020-10-01", val_akhir: "2021-09-30"}
+  # Set uji lama (dilaporkan sebagai "uji lama (terkontaminasi seleksi)")
+  uji_lama_awal: "2021-10-06"
+  uji_lama_akhir: "2022-12-28"
+  # Holdout baru 2023-2025 (belum tersedia -> nyatakan tidak ada holdout bersih)
+  holdout_tersedia: false
+
+preprocessing:
+  # Anti-kebocoran: target hilang TIDAK diimputasi; fitur hilang ffill maks 2 hari + indikator
+  maks_ffill_fitur_hari: 2
+  horizon: [1, 2, 3]
+  api_decay_list: [0.80, 0.85, 0.90, 0.95]
+  ambang_hari_hujan_mm: 1.0
+
+bootstrap:
+  block_hari: 14
+  n_ulangan: 1000
+
+skenario_waktu:
+  pos_nanjung:
+    nama: "Pos Duga Air (PDA) Citarum-Nanjung"
+    lat: -6.941712503936881
+    lon: 107.53616744291782
+    luas_das_resmi_km2: 1718.0
+  definisi_debit_bws: "Rata-rata pembacaan muka air pukul 07:00, 12:00, 18:00 WIB pada hari t (konfirmasi BWS; BUKAN 07:00-07:00)"
+  skenario_A:
+    nama: "Skenario A"
+    agregasi_hujan: "18:00 WIB t-1 s.d. 18:00 WIB t (11:00 UTC t-1 s.d. 11:00 UTC t)"
+    waktu_terbit_prediksi: "18:00 WIB hari t"
+    status_data: "Menunggu unduh penuh IMERG half-hourly V07 2013-2022 (uji 1 bulan 2020-01 lulus)"
+  skenario_B:
+    nama: "Skenario B"
+    agregasi_hujan: "07:00 WIB t s.d. 07:00 WIB t+1 (identik 00:00-24:00 UTC t / shift 0 lama)"
+    waktu_terbit_prediksi: "07:00 WIB hari t+1"
+    status_data: "Tersedia (identik produk harian GPM lama; tervalidasi r=0.9740 pada 2020-01)"
+  batas_bawah_shift1:
+    nama: "Batas bawah (shift +1)"
+    agregasi_hujan: "Hujan s.d. 07:00 WIB hari t (shift +1 lama, tanpa hujan siang/sore hari t)"
+    waktu_terbit_prediksi: "18:00 WIB hari t (batas bawah saja)"
+    status_data: "Tersedia"

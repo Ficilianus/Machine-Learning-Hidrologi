@@ -1,0 +1,66 @@
+# ==============================================================================
+# DAFTAR EKSPERIMEN BERBASIS LITERATUR (L01 - L40)
+# ==============================================================================
+# Alur data resmi: P0 (jalur_a_p0_bersih.csv, gpm_shift=0, tanggal tetap uji 2021-10-06 s.d. 2022-12-28)
+# Catatan: Eksperimen yang membutuhkan data yang tidak tersedia di folder ditandai status: ditunda.
+
+eksperimen_L:
+  # --- KELOMPOK A: ABLASI PERAN HUJAN (Zhang 2026, Bibi 2025) ---
+  - {id: L01, kelompok: A, mode: "Mode A", status: siap, model: ablasi_q_only, jendela_list: [1, 3, 7, 14, 30], arsitektur: [ridge, mlp], n_seeds: 3, params: {alpha: 10.0, hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, patience: 30, batch_size: 32}, paper: "Zhang 2026; Bibi 2025", catatan: "Hanya debit lag (tanpa hujan), jendela 1/3/7/14/30 hari, Ridge & MLP"}
+  - {id: L02, kelompok: A, mode: "Mode A", status: siap, model: ablasi_p_only, jendela_list: [1, 3, 7, 14], arsitektur: [ridge, mlp], n_seeds: 3, params: {alpha: 10.0, hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, patience: 30, batch_size: 32}, paper: "Zhang 2026; Bibi 2025", catatan: "Hanya hujan GPM (tanpa debit lag), jendela 1/3/7/14 hari"}
+  - {id: L03, kelompok: A, mode: "Mode A", status: siap, model: ridge_mlp_combo, jendela: 7, fitur: "Q_lag + gpm_mm", n_seeds: 3, params: {alpha: 10.0, hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, patience: 30, batch_size: 32}, paper: "Zhang 2026; Bibi 2025", catatan: "Debit lag + hujan areal harian (gpm_mm)"}
+  - {id: L04, kelompok: A, mode: "Mode A", status: ditunda, jendela: 7, fitur: "Q_lag + hujan per pos", params: {}, paper: "Zhang 2026", catatan: "ditunda, butuh data hujan per pos BWS (tidak ada di folder dataset)"}
+  - {id: L05, kelompok: A, mode: "Mode A", status: siap, model: ridge_mlp_combo, jendela: 7, fitur: "Q_lag + gpm_mm + gpm_max_cell_mm", n_seeds: 3, params: {alpha: 10.0, hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, patience: 30, batch_size: 32}, paper: "Zhang 2026; Bibi 2025", catatan: "Debit lag + hujan areal + hujan maksimum sel GPM (sebagai proksi spasial), bandingkan NSE vs L01"}
+
+  # --- KELOMPOK B: PEMILIHAN LAG DAN FITUR (Bargam 2024, Hasan 2025, Tyralis 2021) ---
+  - {id: L06, kelompok: B, mode: "Mode A", status: siap, model: seleksi_spearman_lag, jendela: 15, params: {maks_lag: 15, ambang_rho: 0.35, top_k_lag: 5, alpha: 10.0}, paper: "Bargam 2024", catatan: "Korelasi silang Spearman hujan-debit s.d. lag 15 hari (data latih saja), latih Ridge & RF"}
+  - {id: L07, kelompok: B, mode: "Mode A", status: siap, model: stepwise_aic, jendela: 7, params: {maks_lag_p: 7, ambang_hujan_mm: 1.0}, paper: "Bargam 2024; Tyralis 2021", catatan: "Regresi stepwise AIC dengan P(t..t-7), Q(t-1), dan dummy hari hujan (latih saja)"}
+  - {id: L08, kelompok: B, mode: "Mode A", status: siap, model: rf_perm_select, jendela: 7, params: {maks_fitur_per_var: 5, n_estimators: 200, max_depth: 12, n_repeats: 5}, paper: "Tyralis 2021; Hasan 2025", catatan: "Seleksi maks 5 prediktor per variabel lewat permutation importance RF (latih saja)"}
+  - {id: L09, kelompok: B, mode: "Mode A", status: siap, model: banding_seleksi_vs_f2_f6, jendela: 7, params: {ref_exps: [L06, L07, L08], alpha: 10.0}, paper: "Bargam 2024; Hasan 2025", catatan: "Bandingkan kinerja L06-L08 terhadap fitur F2 dan F6 pada validasi & uji"}
+
+  # --- KELOMPOK C: HARI HUJAN DAN BESAR KENAIKAN ---
+  - {id: L10, kelompok: C, mode: "Mode A", status: siap, model: fitur_kelas_hujan, jendela: 7, params: {ambang_mm: [1.0, 5.0, 20.0], alpha: 10.0, n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Literatur hidrometeorologi", catatan: "Fitur indikator hari hujan (>=1/5/20 mm, P75/P90 latih), kelas hujan (0, 1-5, 5-20, >20), & interaksi hujan x Q(t)"}
+  - {id: L11, kelompok: C, mode: "Mode A", status: siap, model: dua_tahap_dq, jendela: 7, params: {ambang_naik_list: [0.0, 0.10], alpha: 10.0}, paper: "Literatur klasifikasi-regresi hidrologi", catatan: "Dua tahap: klasifikator naik (dQ>0 & dQ>10%) x regresor dQ_naik + (1-p)*dQ_turun vs regresi tunggal"}
+  - {id: L12, kelompok: C, mode: "Mode A", status: siap, model: terpisah_hujan_kering, jendela: 7, params: {ambang_hujan_mm: 1.0, n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Literatur rezim hujan-kering", catatan: "Model terpisah hari hujan (>=1 mm) vs hari kering (<1 mm) dibanding satu model bersama"}
+  - {id: L13, kelompok: C, mode: "Mode A", status: siap, model: terpisah_musim, jendela: 7, params: {bulan_hujan: [11, 12, 1, 2, 3, 4], n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Literatur musiman tropis", catatan: "Model terpisah musim hujan (Nov-Apr) vs kemarau (Mei-Okt)"}
+  - {id: L14, kelompok: C, mode: "Mode A", status: siap, model: regresi_dq_koefisien, jendela: 7, params: {api_k: 0.85}, paper: "Analisis respons hujan-debit", catatan: "Regresi dQ pada hujan_t, hujan_t-1, hujan_t-2, API, Q(t); tabel kenaikan debit per 10 mm hujan per kelas Q awal"}
+  - {id: L15, kelompok: C, mode: "Mode B (BUKAN OPERASIONAL)", status: siap, model: skenario_kontrafaktual, jendela: 7, params: {kuantil_q: [0.25, 0.50, 0.75, 0.90], hujan_mm: [0, 5, 10, 20, 50, 100], block_hari: 14, n_boot: 500}, paper: "Analisis sensitivitas kontrafaktual", catatan: "Mode B (BUKAN OPERASIONAL): tabel ΔQ & CI bootstrap pada Q awal P25/50/75/90 & hujan 0..100 mm"}
+  - {id: L16, kelompok: C, mode: "Mode A", status: siap, model: pdp_ice_hujan, jendela: 7, params: {n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Interpretabilitas ML hidrologi", catatan: "Partial Dependence (PDP) & Individual Conditional Expectation (ICE) hujan terhadap ΔQ"}
+
+  # --- KELOMPOK D: PUNCAK BANJIR (Bertoli 2026, Frame 2022, Zhang 2026) ---
+  - {id: L17, kelompok: D, mode: "Mode A", status: siap, model: dua_bagian_puncak, jendela: 7, params: {xgb_n: 300, xgb_depth: 4, rf_n: 200, rf_depth: 10, ambang_p: 75}, paper: "Bertoli 2026", catatan: "XGBoost aliran kontinu + RF khusus Q>P75, digabung lewat probabilitas puncak"}
+  - {id: L18, kelompok: D, mode: "Mode A", status: siap, model: bobot_puncak_ridge_mlp, jendela: 7, n_seeds: 3, params: {gammas: [0.25, 0.5, 1.0], alpha: 10.0, hidden_dim: 64, num_layers: 2, dropout: 0.1, lr: 0.001, patience: 30, batch_size: 32}, paper: "Zhang 2026", catatan: "Pembobotan sampel puncak gamma {0.25, 0.5, 1.0} pada Ridge & MLP"}
+  - {id: L19, kelompok: D, mode: "Mode A", status: siap, model: loss_asimetris_kuantil_huber, jendela: 7, params: {taus: [0.5, 0.75, 0.9], n_estimators: 400, num_leaves: 15, lr: 0.03}, paper: "Bertoli 2026; Zhang 2026", catatan: "Loss quantile pinball (tau 0.5/0.75/0.9) & Huber pada target log; laporkan galat puncak & PBIAS"}
+  - {id: L20, kelompok: D, mode: "Mode A", status: siap, model: uji_ekstrapolasi_frame, jendela: 7, params: {persentil_latih_maks: 75, n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Frame 2022", catatan: "Latih hanya pada Q<=P75 (kecil & sedang), uji pada kejadian besar Q>P75 (uji ekstrapolasi)"}
+  - {id: L21, kelompok: D, mode: "Mode A", status: siap, model: koreksi_bias_isotonik_puncak, jendela: 7, params: {n_estimators: 300, max_depth: 5, lr: 0.05}, paper: "Bertoli 2026", catatan: "Koreksi bias isotonik pasca-model pada prediksi puncak (kalibrasi di validasi)"}
+
+  # --- KELOMPOK E: ARSITEKTUR SEKUENSIAL (Kratzert 2018, Zhang 2024, Hasan 2025) ---
+  - {id: L22, kelompok: E, mode: "Mode A", status: siap, model: seq_lstm_gru_grid, jendela_list: [7, 14, 30, 60, 120], n_seeds: 3, params: {arsitektur: [lstm, gru], hiddens: [16, 32, 64], dropouts: [0.1, 0.2, 0.3], lr: 0.001, patience: 30, batch_size: 32}, paper: "Kratzert 2018", catatan: "LSTM & GRU sekuens penuh (jendela 7/14/30/60/120, hidden 16/32/64, dropout 0.1/0.2/0.3)"}
+  - {id: L23, kelompok: E, mode: "Mode A", status: siap, model: cnn1d_rnn_combo, jendela: 14, n_seeds: 3, params: {arsitektur: [cnn_lstm, cnn_gru], conv_channels: 32, kernel_size: 3, hidden_dim: 32, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, paper: "Hasan 2025", catatan: "CNN1D-LSTM dan CNN1D-GRU pada sekuens 14 hari"}
+  - {id: L24, kelompok: E, mode: "Mode A", status: siap, model: attention_rnn_combo, jendela: 14, n_seeds: 3, params: {arsitektur: [attn_lstm, attn_gru], hidden_dim: 32, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, paper: "Zhang 2024 (STA)", catatan: "Attention temporal sederhana di atas LSTM & GRU (versi kecil)"}
+  - {id: L25, kelompok: E, mode: "Mode A", status: siap, model: tcn_sekuens, jendela_list: [14, 30], n_seeds: 3, params: {hidden_dim: 32, num_layers: 3, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, paper: "Bai 2018; Hasan 2025", catatan: "TCN pada sekuens 14 dan 30 hari"}
+  - {id: L26, kelompok: E, mode: "Mode A", status: siap, model: multi_vs_single_horizon, jendela: 14, n_seeds: 3, params: {hidden_dim: 32, dropout: 0.2, lr: 0.001, patience: 35, batch_size: 32}, paper: "Kratzert 2018", catatan: "Perbandingan multi-horizon langsung (+1/+2/+3 sekaligus) vs 3 model terpisah per horizon"}
+  - {id: L27, kelompok: E, mode: "Mode A", status: ditunda, jendela: 30, params: {}, paper: "Kratzert 2019 (EA-LSTM)", catatan: "ditunda, butuh data lebih dari satu DAS dan atribut statis DAS"}
+
+  # --- KELOMPOK F: ENSEMBLE DAN STACKING (Tyralis 2021) ---
+  - {id: L28, kelompok: F, mode: "Mode A", status: siap, model: super_learner, jendela: 7, params: {base_learners: [ridge, lasso, rf, extratrees, xgboost, lightgbm, svr_rbf, mlp], meta_alpha: 1.0}, paper: "Tyralis 2021", catatan: "Super learner 8 base-learner dengan bobot meta-learner dari validasi bergulir"}
+  - {id: L29, kelompok: F, mode: "Mode A", status: siap, model: rata2_top3_validasi, jendela: 7, params: {kandidat: [L03, L05, L10, L22, L23, L24]}, paper: "Tyralis 2021", catatan: "Rata-rata sederhana 3 model terbaik berdasarkan NSE validasi (bukan uji)"}
+  - {id: L30, kelompok: F, mode: "Mode A", status: siap, model: ensemble_kuantil_interval, jendela: 7, params: {taus: [0.1, 0.5, 0.9], n_estimators: 300, num_leaves: 15, max_depth: 4, lr: 0.03}, paper: "Tyralis 2021", catatan: "Ensemble kuantil (LightGBM + XGBoost/RF kuantil) untuk interval prediksi 80%"}
+
+  # --- KELOMPOK G: VALIDASI (Bargam 2024) ---
+  - {id: L31, kelompok: G, mode: "Mode A", status: siap, model: leave_one_year_out_cv, jendela: 7, params: {top_models: [ridge, xgboost, mlp], alpha: 10.0, n_estimators: 300, max_depth: 4}, paper: "Bargam 2024", catatan: "Leave-one-year-out CV untuk 3 model terbaik; laporkan NSE per tahun & simpangannya (label OOF)"}
+  - {id: L32, kelompok: G, mode: "Mode A", status: siap, model: rolling_origin_5fold_L, jendela: 7, params: {tahun_uji: [2018, 2019, 2020, 2021, 2022], alphas: [1.0, 10.0, 100.0]}, paper: "Bargam 2024", catatan: "Rolling-origin 5 lipatan untuk model L terpilih dengan seleksi hiperparameter di dalam lipatan"}
+  - {id: L33, kelompok: G, mode: "Mode A", status: siap, model: block_bootstrap_L, jendela: 7, params: {ref_exp: L29, block_hari: 14, n_boot: 1000, tol_nse: 0.10}, paper: "Bargam 2024", catatan: "Bootstrap blok 14 hari (1000 ulangan) + assert |mean_boot - NSE_titik| <= 0.10"}
+
+  # --- KELOMPOK H: SUMBER HUJAN (Hasan 2025, Susandi 2024) ---
+  - {id: L34, kelompok: H, mode: "Mode A", status: ditunda, jendela: 7, params: {}, paper: "Hasan 2025; Susandi 2024", catatan: "ditunda, butuh data hujan gauge/pos BWS (tidak tersedia di folder dataset)"}
+  - {id: L35, kelompok: H, mode: "Mode A", status: ditunda, jendela: 7, params: {}, paper: "Susandi 2024", catatan: "ditunda, butuh data hujan gauge/pos BWS untuk koreksi bias bulanan GPM"}
+  - {id: L36, kelompok: H, mode: "Mode A", status: ditunda, jendela: 7, params: {}, paper: "Hasan 2025", catatan: "ditunda, butuh data hujan gauge per pos untuk korelasi GPM vs gauge"}
+
+  # --- KELOMPOK I: FITUR KONDISI TANAH DAN DAS ---
+  - {id: L37, kelompok: I, mode: "Mode A", status: siap, model: api_decay_sweep, jendela: 7, params: {k_list: [0.80, 0.85, 0.90, 0.95], alpha: 10.0, n_estimators: 300, max_depth: 4}, paper: "Literatur API hidrologi", catatan: "API dengan peluruhan k = 0.80/0.85/0.90/0.95; pilih terbaik berdasarkan validasi"}
+  - {id: L38, kelompok: I, mode: "Mode A", status: ditunda, jendela: 7, params: {}, paper: "Literatur ENSO/IOD", catatan: "ditunda, butuh data indeks iklim Niño 3.4 & DMI (belum tersedia lokal)"}
+  - {id: L39, kelompok: I, mode: "Mode A", status: siap, model: interaksi_api_hujan, jendela: 7, params: {alpha: 10.0, n_estimators: 300, max_depth: 4}, paper: "Literatur kelembapan tanah", catatan: "Interaksi API x hujan dijalankan; bagian kelas tanah ditunda, butuh data atribut tanah per DAS"}
+
+  # --- KELOMPOK J: BANYAK LOKASI (Kratzert 2018, 2019) ---
+  - {id: L40, kelompok: J, mode: "Mode A", status: ditunda, jendela: 30, params: {}, paper: "Kratzert 2018, 2019", catatan: "ditunda, butuh data lebih dari satu DAS/pos (hanya tersedia 1 pos Citarum-Nanjung)"}

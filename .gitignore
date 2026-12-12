@@ -1,20 +1,68 @@
 # Catatan / instruksi lokal
 perintah.md
 
-# Dataset & file data mentah
+# Dataset & data terproses (termasuk geospasial, satelit, DEM)
 dataset/
+data/
+proyek/data/
+proyek_v2/data/
 *.csv
 *.xls
 *.xlsx
 *.PUB
 *.pub
+*.parquet
+*.nc
+*.nc4
+*.h5
+*.hdf5
+*.hgt
+*.tif
+*.tiff
+*.shp
+*.shx
+*.dbf
+*.prj
+*.sbn
+*.sbx
+*.cpg
+*.geojson
+*.gpkg
+*.kml
+*.kmz
+*.zip
+*.gz
+
+# Hasil eksperimen, model terlatih, log, cache, & grafik
+results/
+proyek/results/
+proyek_v2/results/
+numba_cache/
+*.log
+*.joblib
+*.pkl
+*.pt
+*.pth
+
+# File laporan & dokumentasi hasil
+docs/
+proyek/docs/
+proyek_v2/docs/
+*.docx
+*.pdf
+*.$*
+*.bkp
 
 # Environment, kredensial, dan file sensitif
 .env
 .env.*
+.netrc
+_netrc
 *.key
 *.pem
 *.secret
+*.token
+*credentials*
 
 # Python & Jupyter
 __pycache__/
