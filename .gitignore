@@ -43,6 +43,11 @@ numba_cache/
 *.pkl
 *.pt
 *.pth
+*.cbm
+*.safetensors
+*.bin
+*.onnx
+.cdsapirc
 
 # File laporan & dokumentasi hasil
 docs/

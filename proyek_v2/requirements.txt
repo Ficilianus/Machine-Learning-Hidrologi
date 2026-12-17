@@ -1,0 +1,35 @@
+# Python 3.10.11 | GPU: NVIDIA GeForce RTX 3050 Ti Laptop GPU (CUDA 12.1)
+# Catatan: `timesfm==3.0.2` dipasang dari git+https://github.com/google-research/timesfm.git@918df02c9d366b2145bc5876135fa2131d3ed2a6
+# Catatan: LoRA pada proyek ini memakai implementasi murni PyTorch (menghindari konflik transformers 5.x vs torch 2.5.1).
+
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+lightgbm==4.7.0
+xgboost==3.2.0
+catboost==1.2.10
+torch==2.5.1+cu121
+optuna==5.1.0
+shap==0.49.1
+matplotlib==3.10.9
+openpyxl==3.1.5
+pyarrow==25.0.1
+pyyaml==6.0.4
+joblib==1.6.0
+geopandas==1.1.4
+shapely==2.1.2
+pyproj==3.7.1
+rasterio==1.4.4
+pysheds==0.5
+earthaccess==0.14.0
+h5netcdf==1.8.3
+xarray==2025.6.1
+cdsapi==0.7.7
+timesfm==3.0.2
+huggingface_hub==2.7.0
+safetensors==0.8.0
+jax==0.6.2
+jaxlib==0.6.2
+peft==0.21.3
+transformers==5.20.2

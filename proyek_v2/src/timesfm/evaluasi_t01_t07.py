@@ -27,7 +27,18 @@ if str(ROOT_V2) not in sys.path:
     sys.path.insert(0, str(ROOT_V2))
 
 from src.langkah2_3_blok1_das import IMERG_DAS_CSV, _bootstrap_delta_dan_p, _koreksi_ganda, muat_data_dengan_hujan_das
-from src.metrics import hitung_kge, hitung_nse, hitung_pbias, hitung_rmse
+from src.metrics import hitung_kge, hitung_nse
+
+
+def hitung_rmse(obs: np.ndarray, pred: np.ndarray) -> float:
+    return float(np.sqrt(np.mean((np.asarray(obs, dtype=float) - np.asarray(pred, dtype=float)) ** 2)))
+
+
+def hitung_pbias(obs: np.ndarray, pred: np.ndarray) -> float:
+    obs = np.asarray(obs, dtype=float)
+    pred = np.asarray(pred, dtype=float)
+    s = float(np.sum(obs))
+    return float(100.0 * np.sum(pred - obs) / s) if s != 0.0 else float("nan")
 
 OUT_DIR = ROOT_V2 / "results" / "timesfm"
 OOF_DIR = OUT_DIR / "oof"
